@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-4">
+    <h3 class="mb-3">Teacher Login</h3>
+    <div id="error" class="alert alert-danger d-none"></div>
+    <form id="loginForm">
+      <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-control" id="email" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-control" id="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Log in</button>
+    </form>
+    <p class="mt-3 text-muted small">No account? Use POST /auth/signup (see README) to create one.</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  const body = new URLSearchParams({ username: email, password: password });
+  const res = await fetch('/auth/token', { method: 'POST', body });
+  if (res.ok) {
+    const data = await res.json();
+    localStorage.setItem('access_token', data.access_token);
+    window.location.href = '/dashboard';
+  } else {
+    document.getElementById('error').classList.remove('d-none');
+    document.getElementById('error').innerText = 'Invalid email or password.';
+  }
+});
+</script>
+{% endblock %}

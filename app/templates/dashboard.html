@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Class Dashboard</h3>
+  <div>
+    <input type="number" id="classId" class="form-control d-inline-block w-auto" placeholder="Class ID" value="1">
+    <button class="btn btn-primary" onclick="loadAnalytics()">Load</button>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="text-muted small">Class</div>
+      <div id="className" class="fs-5 fw-bold">-</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="text-muted small">Total Students</div>
+      <div id="totalStudents" class="fs-5 fw-bold">-</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="text-muted small">Attendance %</div>
+      <div id="attendancePct" class="fs-5 fw-bold">-</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="text-muted small">At-Risk Students</div>
+      <div id="atRiskCount" class="fs-5 fw-bold">-</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-8">
+    <div class="card p-3">
+      <h6>Score Trend</h6>
+      <canvas id="scoreChart" height="100"></canvas>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3">
+      <h6>Common Weak Topics</h6>
+      <ul id="weakTopics" class="list-group"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="card p-3">
+  <h6>At-Risk Students</h6>
+  <table class="table table-sm">
+    <thead><tr><th>Name</th><th>Avg Score</th><th>Attendance Count</th></tr></thead>
+    <tbody id="atRiskTable"></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let chart;
+
+async function loadAnalytics() {
+  const token = localStorage.getItem('access_token');
+  if (!token) { window.location.href = '/'; return; }
+
+  const classId = document.getElementById('classId').value;
+  const res = await fetch(`/api/analytics/${classId}`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (!res.ok) { window.location.href = '/'; return; }
+  const data = await res.json();
+
+  document.getElementById('className').innerText = data.class_name || '-';
+  document.getElementById('totalStudents').innerText = data.total_students ?? '-';
+  document.getElementById('attendancePct').innerText = (data.attendance_pct ?? '-') + '%';
+  document.getElementById('atRiskCount').innerText = (data.at_risk_students || []).length;
+
+  const weakTopicsEl = document.getElementById('weakTopics');
+  weakTopicsEl.innerHTML = '';
+  (data.common_weak_topics || []).forEach(([topic, count]) => {
+    const li = document.createElement('li');
+    li.className = 'list-group-item d-flex justify-content-between';
+    li.innerHTML = `<span>${topic}</span><span class="badge bg-danger">${count}</span>`;
+    weakTopicsEl.appendChild(li);
+  });
+
+  const tbody = document.getElementById('atRiskTable');
+  tbody.innerHTML = '';
+  (data.at_risk_students || []).forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${s.name}</td><td>${s.avg_score ?? 'N/A'}</td><td>${s.attendance_count}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  const trend = data.score_trend || [];
+  const labels = trend.map(t => new Date(t.date).toLocaleDateString());
+  const scores = trend.map(t => t.score);
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('scoreChart'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'Score %', data: scores, borderColor: '#0d6efd', tension: 0.3 }] },
+    options: { scales: { y: { min: 0, max: 100 } } }
+  });
+}
+
+loadAnalytics();
+</script>
+{% endblock %}
